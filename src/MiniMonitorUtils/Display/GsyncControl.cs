@@ -21,13 +21,15 @@ internal static unsafe class GsyncControl
   private const uint LoadSettingsId = 0x375DBD6B;
   private const uint SaveSettingsId = 0xFCBC7E14;
   private const uint GetBaseProfileId = 0xDA8466A0;
-  private const uint GetSettingId = 0x73BF8338;
-  private const uint SetSettingId = 0x577DD202;
+  private const uint GetSettingInternalId = 0xEA99498D;
+  private const uint GetSettingPublicId = 0x73BF8338;
+  private const uint SetSettingInternalId = 0x8A2CF5F5;
+  private const uint SetSettingPublicId = 0x577DD202;
 
   private const uint VrrGlobalFeatureId = 0x1094F157;
   private const uint VrrGlobalModeId = 0x1094F1F7;
   private const uint VrrAppModeId = 0x1194F158;
-  private const uint VrrOverlayIndicatorId = 0x1095F16F;
+  private const uint GsyncIndicatorOverlayId = 0x10029538;
 
   private const int NvApiOk = 0;
   private const int NvApiSettingNotFound = -160;
@@ -48,7 +50,7 @@ internal static unsafe class GsyncControl
       var globalMode = ReadU32(api, session, profile, VrrGlobalModeId);
       var appMode = ReadU32(api, session, profile, VrrAppModeId);
       if (ResolveMode(feature, globalMode, appMode) is not { } mode) return (GsyncState?)null;
-      var indicator = ResolveIndicator(ReadU32(api, session, profile, VrrOverlayIndicatorId));
+      var indicator = ResolveIndicator(ReadU32(api, session, profile, GsyncIndicatorOverlayId));
       return new GsyncState(mode, indicator);
     });
   }
@@ -82,7 +84,7 @@ internal static unsafe class GsyncControl
 
     WithBaseProfile(api, (session, profile) =>
     {
-      WriteU32(api, session, profile, VrrOverlayIndicatorId, enabled ? 1u : 0u);
+      WriteU32(api, session, profile, GsyncIndicatorOverlayId, enabled ? 1u : 0u);
       Check(api.SaveSettings(session), "NvAPI_DRS_SaveSettings");
       return true;
     });
@@ -172,11 +174,14 @@ internal static unsafe class GsyncControl
     var loadSettings = query(LoadSettingsId);
     var saveSettings = query(SaveSettingsId);
     var getBaseProfile = query(GetBaseProfileId);
-    var getSetting = query(GetSettingId);
-    var setSetting = query(SetSettingId);
+    var getSettingInternal = query(GetSettingInternalId);
+    var getSettingPublic = getSettingInternal == 0 ? query(GetSettingPublicId) : 0;
+    var setSettingInternal = query(SetSettingInternalId);
+    var setSettingPublic = setSettingInternal == 0 ? query(SetSettingPublicId) : 0;
     if (init == 0 || unload == 0 || createSession == 0 || destroySession == 0
       || loadSettings == 0 || saveSettings == 0 || getBaseProfile == 0
-      || getSetting == 0 || setSetting == 0)
+      || (getSettingInternal == 0 && getSettingPublic == 0)
+      || (setSettingInternal == 0 && setSettingPublic == 0))
       return null;
 
     return new NvApi(
@@ -187,8 +192,10 @@ internal static unsafe class GsyncControl
       (delegate* unmanaged[Cdecl]<nint, int>)loadSettings,
       (delegate* unmanaged[Cdecl]<nint, int>)saveSettings,
       (delegate* unmanaged[Cdecl]<nint, nint*, int>)getBaseProfile,
-      (delegate* unmanaged[Cdecl]<nint, nint, uint, byte*, int>)getSetting,
-      (delegate* unmanaged[Cdecl]<nint, nint, byte*, int>)setSetting);
+      (delegate* unmanaged[Cdecl]<nint, nint, uint, byte*, uint*, int>)getSettingInternal,
+      (delegate* unmanaged[Cdecl]<nint, nint, uint, byte*, int>)getSettingPublic,
+      (delegate* unmanaged[Cdecl]<nint, nint, byte*, uint, uint, int>)setSettingInternal,
+      (delegate* unmanaged[Cdecl]<nint, nint, byte*, int>)setSettingPublic);
   }
 
   private sealed class NvApi(
@@ -199,8 +206,10 @@ internal static unsafe class GsyncControl
     delegate* unmanaged[Cdecl]<nint, int> loadSettings,
     delegate* unmanaged[Cdecl]<nint, int> saveSettings,
     delegate* unmanaged[Cdecl]<nint, nint*, int> getBaseProfile,
-    delegate* unmanaged[Cdecl]<nint, nint, uint, byte*, int> getSetting,
-    delegate* unmanaged[Cdecl]<nint, nint, byte*, int> setSetting)
+    delegate* unmanaged[Cdecl]<nint, nint, uint, byte*, uint*, int> getSettingInternal,
+    delegate* unmanaged[Cdecl]<nint, nint, uint, byte*, int> getSettingPublic,
+    delegate* unmanaged[Cdecl]<nint, nint, byte*, uint, uint, int> setSettingInternal,
+    delegate* unmanaged[Cdecl]<nint, nint, byte*, int> setSettingPublic)
   {
     public delegate* unmanaged[Cdecl]<int> Init { get; } = init;
     public delegate* unmanaged[Cdecl]<int> Unload { get; } = unload;
@@ -209,7 +218,20 @@ internal static unsafe class GsyncControl
     public delegate* unmanaged[Cdecl]<nint, int> LoadSettings { get; } = loadSettings;
     public delegate* unmanaged[Cdecl]<nint, int> SaveSettings { get; } = saveSettings;
     public delegate* unmanaged[Cdecl]<nint, nint*, int> GetBaseProfile { get; } = getBaseProfile;
-    public delegate* unmanaged[Cdecl]<nint, nint, uint, byte*, int> GetSetting { get; } = getSetting;
-    public delegate* unmanaged[Cdecl]<nint, nint, byte*, int> SetSetting { get; } = setSetting;
+
+    public int GetSetting(nint session, nint profile, uint settingId, byte* setting)
+    {
+      if (getSettingInternal != null)
+      {
+        uint flags = 0;
+        return getSettingInternal(session, profile, settingId, setting, &flags);
+      }
+      return getSettingPublic(session, profile, settingId, setting);
+    }
+
+    public int SetSetting(nint session, nint profile, byte* setting) =>
+      setSettingInternal != null
+        ? setSettingInternal(session, profile, setting, 0, 0)
+        : setSettingPublic(session, profile, setting);
   }
 }

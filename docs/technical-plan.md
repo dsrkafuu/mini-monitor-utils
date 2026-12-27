@@ -16,11 +16,11 @@
 
 ## 二、NVIDIA G-SYNC 模式与指示器切换
 
-- 通过动态加载系统自带 `nvapi64.dll` 与 `nvapi_QueryInterface` 调用 NVAPI DRS（Driver Settings）接口，零第三方依赖，保持当前用户权限（`asInvoker`）运行。
+- 通过动态加载系统自带 `nvapi64.dll` 与 `nvapi_QueryInterface` 调用 NVAPI DRS（Driver Settings）接口（优先使用未过滤私有键的内部读写入口 `0xEA99498D` / `0x8A2CF5F5`），零第三方依赖，保持当前用户权限（`asInvoker`）运行。
 - 每次弹出右键菜单时读取一次 Base Profile，写入时调用 `NvAPI_DRS_SaveSettings` 落盘，不做后台进程轮询：
   - `0x1094F157`（`VRRFEATUREINDICATOR`）：全局 G-SYNC 总开关，只读不写；当其为 `0` 时禁用模式切换，避免误开启 G-SYNC 引发黑屏重连。
   - `0x1094F1F7`（`VRRREQUESTSTATE`）与 `0x1194F158`（`VRR_MODE`）：仅在 `1`（仅全屏）与 `2`（全屏及窗口）之间同步写入，与 NVIDIA 控制面板保持一致。
-  - `0x1095F16F`（`VRROVERLAYINDICATOR`）：控制 G-SYNC 屏幕指示器开关（`0` 关 / `1` 开；未配置 `-160` 视为关）。
+  - `0x10029538`（`GSYNC - Indicator Overlay`）：对应 NVIDIA 控制面板「显示 → G-SYNC 兼容指示器」（`0` 关 / `1` 开；未配置 `-160` 视为关）。
 
 ## 三、托盘、诊断与自启迁移
 
