@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-namespace MiniRedmiWakeup.Tray;
+namespace MiniMonitorUtils.Tray;
 
 internal sealed record TrayMenuItem(string Text, Action? Click = null, bool Checked = false, bool Enabled = true)
 {

@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\MiniRedmiWakeup\MiniRedmiWakeup.csproj" />
+    <ProjectReference Include="..\..\src\MiniMonitorUtils\MiniMonitorUtils.csproj" />
   </ItemGroup>
 
   <ItemGroup>

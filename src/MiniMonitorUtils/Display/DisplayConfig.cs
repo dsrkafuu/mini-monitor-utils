@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-namespace MiniRedmiWakeup.Display;
+namespace MiniMonitorUtils.Display;
 
 internal interface IDisplayConfig
 {

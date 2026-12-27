@@ -12,14 +12,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>0.1.4</Version>
-    <Product>Mini Redmi Wakeup</Product>
-    <Description>Restore the saved extended desktop when the Redmi display drops out on wake.</Description>
+    <Version>0.2.0</Version>
+    <Product>Mini Monitor Utils</Product>
+    <Description>Display wake recovery and NVIDIA G-SYNC mode/indicator tray utilities.</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\Wakeup.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\App.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Assets\Wakeup.ico" LogicalName="MiniRedmiWakeup.Assets.Wakeup.ico" />
-    <InternalsVisibleTo Include="MiniRedmiWakeup.Tests" />
+    <EmbeddedResource Include="Assets\App.ico" LogicalName="MiniMonitorUtils.Assets.App.ico" />
+    <InternalsVisibleTo Include="MiniMonitorUtils.Tests" />
   </ItemGroup>
 </Project>

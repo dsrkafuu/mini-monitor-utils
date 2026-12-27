@@ -1,7 +1,7 @@
-using MiniRedmiWakeup.Display;
-using MiniRedmiWakeup.Tray;
+using MiniMonitorUtils.Display;
+using MiniMonitorUtils.Tray;
 
-namespace MiniRedmiWakeup.Diagnostics;
+namespace MiniMonitorUtils.Diagnostics;
 
 internal sealed class LayoutForm : Form
 {
@@ -20,7 +20,7 @@ internal sealed class LayoutForm : Form
   {
     _display = display;
     _status = status;
-    Text = "显示布局 - Mini Redmi Wakeup";
+    Text = "显示布局 - Mini Monitor Utils";
     Icon = _image;
     StartPosition = FormStartPosition.CenterScreen;
     SuspendLayout();

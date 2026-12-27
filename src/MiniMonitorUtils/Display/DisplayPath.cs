@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace MiniRedmiWakeup.Display;
+namespace MiniMonitorUtils.Display;
 
 internal enum Connector : uint { HDMI = 5, DisplayPort = 10 }
 

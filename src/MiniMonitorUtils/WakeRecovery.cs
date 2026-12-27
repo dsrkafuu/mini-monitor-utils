@@ -1,7 +1,7 @@
 using System.ComponentModel;
-using MiniRedmiWakeup.Display;
+using MiniMonitorUtils.Display;
 
-namespace MiniRedmiWakeup;
+namespace MiniMonitorUtils;
 
 internal enum DisplayPower { Off, On, Dim }
 

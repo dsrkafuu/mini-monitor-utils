@@ -2,7 +2,7 @@ param([string]$Dotnet = 'dotnet')
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$name = 'MiniRedmiWakeup'
+$name = 'MiniMonitorUtils'
 $root = Join-Path $PSScriptRoot "src/$name"
 $project = Join-Path $root "$name.csproj"
 [xml]$xml = Get-Content -LiteralPath $project -Raw

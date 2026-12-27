@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace MiniRedmiWakeup.Tray;
+namespace MiniMonitorUtils.Tray;
 
 // The same hidden top-level window receives power and shell broadcasts.
 internal sealed class NativeTrayHost : PowerWindow
@@ -82,7 +82,7 @@ internal sealed class NativeTrayHost : PowerWindow
 
   internal static Icon LoadIcon(int pixels)
   {
-    using var stream = typeof(NativeTrayHost).Assembly.GetManifestResourceStream("MiniRedmiWakeup.Assets.Wakeup.ico")
+    using var stream = typeof(NativeTrayHost).Assembly.GetManifestResourceStream("MiniMonitorUtils.Assets.App.ico")
       ?? throw new InvalidOperationException("缺少托盘图标资源");
     var bytes = new byte[stream.Length];
     stream.ReadExactly(bytes);

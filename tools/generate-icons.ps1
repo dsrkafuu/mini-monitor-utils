@@ -4,7 +4,7 @@ using namespace System.Drawing.Drawing2D
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$OutputPath = Join-Path $PSScriptRoot '../src/MiniRedmiWakeup/Assets/Wakeup.ico'
+$OutputPath = Join-Path $PSScriptRoot '../src/MiniMonitorUtils/Assets/App.ico'
 
 function New-IconFrame([int]$size) {
   $bitmap = [Bitmap]::new($size, $size)

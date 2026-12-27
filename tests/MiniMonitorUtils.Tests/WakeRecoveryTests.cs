@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Drawing;
-using MiniRedmiWakeup.Display;
+using MiniMonitorUtils.Display;
 using Xunit;
 
-namespace MiniRedmiWakeup.Tests;
+namespace MiniMonitorUtils.Tests;
 
 public sealed class WakeRecoveryTests
 {

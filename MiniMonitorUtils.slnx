@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/MiniMonitorUtils/MiniMonitorUtils.csproj" />
+  <Project Path="tests/MiniMonitorUtils.Tests/MiniMonitorUtils.Tests.csproj" />
+</Solution>

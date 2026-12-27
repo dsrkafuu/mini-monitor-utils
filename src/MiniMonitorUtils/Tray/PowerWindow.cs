@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-namespace MiniRedmiWakeup.Tray;
+namespace MiniMonitorUtils.Tray;
 
 internal class PowerWindow : NativeWindow, IDisposable
 {
@@ -13,7 +13,7 @@ internal class PowerWindow : NativeWindow, IDisposable
   public PowerWindow(Action<DisplayPower> changed)
   {
     _changed = changed;
-    CreateHandle(new CreateParams { Caption = "Mini Redmi Wakeup" });
+    CreateHandle(new CreateParams { Caption = "Mini Monitor Utils" });
     _registration = RegisterPowerSettingNotification(Handle, in SessionDisplayStatus, 0);
     if (_registration == 0)
     {

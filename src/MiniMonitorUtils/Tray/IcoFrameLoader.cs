@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace MiniRedmiWakeup.Tray;
+namespace MiniMonitorUtils.Tray;
 
 internal static partial class IcoFrameLoader
 {
