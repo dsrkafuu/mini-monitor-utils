@@ -14,7 +14,7 @@ internal sealed unsafe class DisplayConfig : IDisplayConfig
 {
   private const uint QdcAllPaths = 1, QdcOnlyActivePaths = 2;
   private const uint SdcTopologyExtend = 4, SdcValidate = 0x40, SdcApply = 0x80;
-  private const int InsufficientBuffer = 122;
+  private const int AccessDenied = 5, InsufficientBuffer = 122;
 
   public int ValidateExtend() => SetDisplayConfig(0, 0, 0, 0, SdcTopologyExtend | SdcValidate);
   public int ApplyExtend() => SetDisplayConfig(0, 0, 0, 0, SdcTopologyExtend | SdcApply);
@@ -50,6 +50,7 @@ internal sealed unsafe class DisplayConfig : IDisplayConfig
           ref readonly var mode = ref modes[path.TargetMode];
           var hz = mode.VSyncDen == 0 ? "?" : $"{(double)mode.VSyncNum / mode.VSyncDen:0.###}";
           signal = $"{mode.Width}×{mode.Height} {hz} Hz";
+          if (GetColorSummary(path.Target) is { } color) signal = $"{signal} {color}";
         }
         output.Add(new(path.Source, path.Target, model, path.Output, active,
           path.Available != 0, position, signal));
@@ -61,8 +62,17 @@ internal sealed unsafe class DisplayConfig : IDisplayConfig
   private static string GetModel(Endpoint target)
   {
     TargetName name = new() { Type = 2, Size = (uint)sizeof(TargetName), Target = target };
-    Check(DisplayConfigGetDeviceInfo(&name), nameof(DisplayConfigGetDeviceInfo));
+    var result = DisplayConfigGetDeviceInfo(&name);
+    if (result == AccessDenied) Check(result, nameof(DisplayConfigGetDeviceInfo));
+    if (result != 0) return "?";
     return ParseModel(new string(name.DevicePath, 0, 128).TrimEnd('\0'));
+  }
+
+  private static string? GetColorSummary(Endpoint target)
+  {
+    AdvancedColorInfo info = new() { Type = 9, Size = (uint)sizeof(AdvancedColorInfo), Target = target };
+    if (DisplayConfigGetDeviceInfo(&info) != 0 || info.BitsPerColorChannel == 0) return null;
+    return (info.Value & 2) != 0 ? $"{info.BitsPerColorChannel}-bit HDR" : $"{info.BitsPerColorChannel}-bit";
   }
 
   internal static string ParseModel(string devicePath)
@@ -116,6 +126,16 @@ internal sealed unsafe class DisplayConfig : IDisplayConfig
     public fixed char DevicePath[128];
   }
 
+  [StructLayout(LayoutKind.Sequential)]
+  private struct AdvancedColorInfo
+  {
+    public uint Type, Size;
+    public Endpoint Target;
+    public uint Value;
+    public uint ColorEncoding;
+    public uint BitsPerColorChannel;
+  }
+
   [DllImport("user32.dll")]
   private static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
 
@@ -125,6 +145,9 @@ internal sealed unsafe class DisplayConfig : IDisplayConfig
 
   [DllImport("user32.dll")]
   private static extern int DisplayConfigGetDeviceInfo(TargetName* name);
+
+  [DllImport("user32.dll")]
+  private static extern int DisplayConfigGetDeviceInfo(AdvancedColorInfo* info);
 
   [DllImport("user32.dll")]
   private static extern int SetDisplayConfig(uint count, nint paths, uint modeCount, nint modes, uint flags);

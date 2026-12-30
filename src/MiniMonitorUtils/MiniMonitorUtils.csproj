@@ -12,7 +12,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <Product>Mini Monitor Utils</Product>
     <Description>Display wake recovery and NVIDIA G-SYNC mode/indicator tray utilities.</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>

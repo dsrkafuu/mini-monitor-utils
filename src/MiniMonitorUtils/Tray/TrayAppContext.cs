@@ -13,6 +13,7 @@ internal sealed class TrayAppContext : ApplicationContext
   private readonly NativeTrayHost _host;
   private readonly System.Windows.Forms.Timer _timer = new();
   private LayoutForm? _layout;
+  private int _scheduleVersion;
   private bool _menuOpen;
   private bool _disposed;
 
@@ -26,6 +27,7 @@ internal sealed class TrayAppContext : ApplicationContext
       UpdateStatus();
     });
     _host.MenuRequested += ShowMenu;
+    _host.DisplayChanged += OnDisplayChanged;
     _timer.Tick += (_, _) =>
     {
       _timer.Stop();
@@ -40,12 +42,20 @@ internal sealed class TrayAppContext : ApplicationContext
     return text.Length <= MaxTooltipLength ? text : text[..(MaxTooltipLength - 1)] + "…";
   }
 
+  private void OnDisplayChanged()
+  {
+    _recovery.DisplayChanged(Environment.TickCount64);
+    UpdateStatus();
+  }
+
   private void UpdateStatus()
   {
     // Power notifications can arrive while the shell is registering the icon.
     _host?.UpdateTooltip(FormatTooltip(_recovery.Status));
-    if (_recovery.NextDelayMs == 0) _timer.Stop();
-    else if (!_timer.Enabled)
+    if (_scheduleVersion == _recovery.ScheduleVersion) return;
+    _scheduleVersion = _recovery.ScheduleVersion;
+    _timer.Stop();
+    if (_recovery.NextDelayMs > 0)
     {
       _timer.Interval = _recovery.NextDelayMs;
       _timer.Start();
@@ -156,6 +166,7 @@ internal sealed class TrayAppContext : ApplicationContext
     {
       _disposed = true;
       _host.MenuRequested -= ShowMenu;
+      _host.DisplayChanged -= OnDisplayChanged;
       _timer.Dispose();
       _layout?.Dispose();
       _host.Dispose();

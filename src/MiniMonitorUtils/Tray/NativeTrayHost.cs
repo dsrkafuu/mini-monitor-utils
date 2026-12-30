@@ -23,6 +23,7 @@ internal sealed class NativeTrayHost : PowerWindow
   private bool _stopped;
 
   public event Action<Point>? MenuRequested;
+  public event Action? DisplayChanged;
 
   public NativeTrayHost(string title, Action<DisplayPower> changed) : base(changed)
   {
@@ -106,6 +107,7 @@ internal sealed class NativeTrayHost : PowerWindow
       RegisterIcon();
     else if (message.Msg is WmSettingChange or WmDisplayChange or WmDpiChanged)
     {
+      if (message.Msg == WmDisplayChange) DisplayChanged?.Invoke();
       NativeTrayMenu.RefreshTheme();
       ReloadImage();
       if (_registered && !Notify(NimModify, NifIcon | NifShowTip)) RegisterIcon();

@@ -8,9 +8,9 @@
 
 1. 隐藏的 WinForms 窗口注册 [GUID_SESSION_DISPLAY_STATUS](https://learn.microsoft.com/windows/win32/power/power-setting-guids)，校验电源消息的 GUID、长度和状态值。首次通知只建立初始状态，日常待机时没有轮询。
 2. 亮屏或变暗转为熄屏时，通过 [QueryDisplayConfig](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-querydisplayconfig) 查询活动路径。仅当有两个独立显示源，且红米 XMI3009 走 DP、坐标为 (0, 0)，Sculptor YCT18C0 走 HDMI、坐标非原点时，记录本轮可恢复。设备型号来自目标设备路径。
-3. 下次点亮后等待 2 秒，每秒检查一次，观察窗口为 20 秒。连续 4 次双屏正常、出现其他活动布局、再次息屏或查询出错时结束本轮。
-4. 仅剩 Sculptor 为主屏时查询全部路径。按适配器 LUID 和目标 ID 去重，核对活动路径仍为同一副屏，且唯一额外可用的目标为未激活的红米。两次连续采样必须匹配同一对目标，短暂恢复或目标不可用会清零计数。
-5. 调用 [SetDisplayConfig](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setdisplayconfig)，路径与模式数组均为空。先用 `SDC_TOPOLOGY_EXTEND | SDC_VALIDATE` 验证，成功后执行一次 `SDC_TOPOLOGY_EXTEND | SDC_APPLY`。布局、刷新率及颜色配置由 Windows 决定。应用成功后等 2.5 秒，读回主副屏、信号分辨率和刷新率。任何失败均结束本轮。
+3. 下次点亮后等待 4.5 秒，再每秒检查一次，观察窗口为 30 秒。连续 4 次双屏正常、出现其他活动布局、再次息屏或出现非锁屏查询错误时结束本轮。观察期内如收到 `WM_DISPLAYCHANGE`，清零稳定计数并额外静置 3 秒，避免在显卡驱动或系统自身切换拓扑的过程中并发调用 `SetDisplayConfig`。
+4. 仅剩 Sculptor 为主屏时查询全部路径。按适配器 LUID 和目标 ID 去重，核对活动路径仍为同一副屏，且唯一额外可用的目标为未激活的红米。连续 3 次采样必须匹配同一对目标，短暂恢复、显示变动或目标不可用会清零计数。若查询或验证阶段因锁屏/安全桌面返回 `ERROR_ACCESS_DENIED (5)`，不急于中止，而是以 2 秒间隔在观察窗口内等待解锁后重新完成稳定采样。
+5. 调用 [SetDisplayConfig](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setdisplayconfig)，路径与模式数组均为空。先用 `SDC_TOPOLOGY_EXTEND | SDC_VALIDATE` 验证，成功后执行一次 `SDC_TOPOLOGY_EXTEND | SDC_APPLY`。布局、刷新率及颜色配置由 Windows 决定。应用成功后等 3.5 秒，读回主副屏、信号分辨率、刷新率及色深/HDR 状态。应用阶段任何失败均不重试并直接结束本轮。
 
 在观察窗口内主动切到仅副屏，可能与故障呈现相同的路径状态。需要在唤醒时切换布局，可先暂停自动恢复。
 

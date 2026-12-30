@@ -29,18 +29,21 @@ public sealed class WakeRecoveryTests
   }
 
   [Fact]
-  public void RecoversOnceAfterTwoSamplesThenVerifies()
+  public void RecoversOnceAfterThreeSamplesThenVerifies()
   {
     Wake();
-    Assert.Equal(2000, _wake.NextDelayMs);
-    _wake.Tick(2100);
+    Assert.Equal(WakeRecovery.InitialDelayMs, _wake.NextDelayMs);
+    _wake.Tick(4600);
     Assert.Empty(_display.Calls);
-    Assert.Equal(1000, _wake.NextDelayMs);
-    _wake.Tick(3100);
-    Assert.Equal(["validate", "apply"], _display.Calls);
-    Assert.Equal(2500, _wake.NextDelayMs);
-    _display.Active = [Sculptor, Redmi];
+    Assert.Equal(WakeRecovery.SampleIntervalMs, _wake.NextDelayMs);
     _wake.Tick(5600);
+    Assert.Empty(_display.Calls);
+    Assert.Equal(WakeRecovery.SampleIntervalMs, _wake.NextDelayMs);
+    _wake.Tick(6600);
+    Assert.Equal(["validate", "apply"], _display.Calls);
+    Assert.Equal(WakeRecovery.VerifyDelayMs, _wake.NextDelayMs);
+    _display.Active = [Sculptor, Redmi];
+    _wake.Tick(10100);
     Assert.Equal(0, _wake.NextDelayMs);
     Assert.Equal("已恢复双屏扩展", _wake.Status);
     Assert.Contains("143.988 Hz", _log.Last());
@@ -52,9 +55,9 @@ public sealed class WakeRecoveryTests
   {
     Wake();
     _display.Active = [Redmi, Sculptor];
-    foreach (var now in new[] { 2100, 3100, 4100 }) _wake.Tick(now);
-    Assert.Equal(1000, _wake.NextDelayMs);
-    _wake.Tick(5100);
+    foreach (var now in new[] { 4600, 5600, 6600 }) _wake.Tick(now);
+    Assert.Equal(WakeRecovery.SampleIntervalMs, _wake.NextDelayMs);
+    _wake.Tick(7600);
     Assert.Equal(0, _wake.NextDelayMs);
     Assert.Equal(0, _display.AllQueries);
     Assert.Empty(_display.Calls);
@@ -80,10 +83,40 @@ public sealed class WakeRecoveryTests
     _wake.PowerChanged(DisplayPower.Dim, 3);
     Assert.Equal(0, _wake.NextDelayMs);
     _wake.PowerChanged(DisplayPower.On, 100);
-    _wake.Tick(2100);
-    _wake.PowerChanged(DisplayPower.On, 2500);
-    _wake.Tick(3100);
+    var versionBeforeDuplicate = _wake.ScheduleVersion;
+    _wake.Tick(4600);
+    _wake.Tick(5600);
+    _wake.PowerChanged(DisplayPower.On, 6000);
+    Assert.True(_wake.ScheduleVersion > versionBeforeDuplicate);
+    _wake.Tick(6600);
     Assert.Equal(["validate", "apply"], _display.Calls);
+  }
+
+  [Fact]
+  public void DisplayChangeResetsStabilityAndDefersUntilSettled()
+  {
+    Wake();
+    _wake.DisplayChanged(600);
+    Assert.Equal(4000, _wake.NextDelayMs);
+
+    _wake.Tick(4600);
+    _wake.Tick(5600);
+    Assert.Empty(_display.Calls);
+
+    // Mid-observation display change must clear candidate progress and wait for settle.
+    _wake.DisplayChanged(6000);
+    Assert.Equal(WakeRecovery.SettleDelayMs, _wake.NextDelayMs);
+    _wake.Tick(9000);
+    _wake.Tick(10000);
+    Assert.Empty(_display.Calls);
+    _wake.Tick(11000);
+    Assert.Equal(["validate", "apply"], _display.Calls);
+
+    // Display changes triggered by our own Apply during verify must not disrupt verify.
+    var verifyVersion = _wake.ScheduleVersion;
+    _wake.DisplayChanged(11500);
+    Assert.Equal(verifyVersion, _wake.ScheduleVersion);
+    Assert.Equal(WakeRecovery.VerifyDelayMs, _wake.NextDelayMs);
   }
 
   [Fact]
@@ -125,33 +158,36 @@ public sealed class WakeRecoveryTests
   public void IntermittentFaultRequiresConsecutiveSamplesOfSameTarget()
   {
     Wake();
-    _wake.Tick(2100);
+    _wake.Tick(4600);
     _display.Active = [Redmi, Sculptor];
-    _wake.Tick(3100);
+    _wake.Tick(5600);
     _display.Active = [Only];
-    _wake.Tick(4100);
+    _wake.Tick(6600);
     _display.All = [Only];
-    _wake.Tick(5100);
+    _wake.Tick(7600);
     _display.All = [Only, Missing];
-    _wake.Tick(6100);
+    _wake.Tick(8600);
     _display.All = [Only, Missing with { Target = new(1, 0, 9) }];
-    _wake.Tick(7100);
+    _wake.Tick(9600);
+    _wake.Tick(10600);
     Assert.Empty(_display.Calls);
-    _wake.Tick(8100);
+    _wake.Tick(11600);
     Assert.Equal(["validate", "apply"], _display.Calls);
   }
 
   [Fact]
-  public void ChangedHdmiTargetRequiresAnotherSample()
+  public void ChangedHdmiTargetRequiresFreshStableSamples()
   {
     Wake();
-    _wake.Tick(2100);
+    _wake.Tick(4600);
+    _wake.Tick(5600);
     var moved = Only with { Target = new(1, 0, 100) };
     _display.Active = [moved];
     _display.All = [moved, Missing];
-    _wake.Tick(3100);
+    _wake.Tick(6600);
+    _wake.Tick(7600);
     Assert.Empty(_display.Calls);
-    _wake.Tick(4100);
+    _wake.Tick(8600);
     Assert.Equal(["validate", "apply"], _display.Calls);
   }
 
@@ -159,8 +195,8 @@ public sealed class WakeRecoveryTests
   public void StopsOnTimeoutEvenWhenTimerIsDelayed()
   {
     Wake();
-    _wake.Tick(2100);
-    _wake.Tick(20100);
+    _wake.Tick(4600);
+    _wake.Tick(30100);
     Assert.Empty(_display.Calls);
     Assert.Equal(0, _wake.NextDelayMs);
   }
@@ -169,9 +205,9 @@ public sealed class WakeRecoveryTests
   public void StopsOnOtherActiveLayout()
   {
     Wake();
-    _wake.Tick(2100);
+    _wake.Tick(4600);
     _display.Active = [Redmi];
-    _wake.Tick(3100);
+    _wake.Tick(5600);
     Assert.Empty(_display.Calls);
     Assert.Equal(0, _wake.NextDelayMs);
   }
@@ -180,10 +216,10 @@ public sealed class WakeRecoveryTests
   public void NewOffCancelsPreviousObservation()
   {
     Wake();
-    _wake.Tick(2100);
-    _wake.PowerChanged(DisplayPower.Off, 2200);
-    _wake.Tick(3100);
-    _wake.PowerChanged(DisplayPower.On, 3200);
+    _wake.Tick(4600);
+    _wake.PowerChanged(DisplayPower.Off, 4700);
+    _wake.Tick(5600);
+    _wake.PowerChanged(DisplayPower.On, 5700);
     Assert.Empty(_display.Calls);
     Assert.Equal(0, _wake.NextDelayMs);
   }
@@ -192,18 +228,19 @@ public sealed class WakeRecoveryTests
   public void PausingDiscardsArmedSnapshotAndPendingSamples()
   {
     Wake();
-    _wake.Tick(2100);
+    _wake.Tick(4600);
     _wake.SetEnabled(false);
-    _wake.Tick(3100);
-    _wake.PowerChanged(DisplayPower.Off, 3200);
+    _wake.Tick(5600);
+    _wake.PowerChanged(DisplayPower.Off, 5700);
     _wake.SetEnabled(true);
-    _wake.PowerChanged(DisplayPower.On, 3300);
+    _wake.PowerChanged(DisplayPower.On, 5800);
     Assert.Empty(_display.Calls);
     Assert.Equal(0, _wake.NextDelayMs);
   }
 
   [Theory]
-  [InlineData(5, 0, 1)]
+  [InlineData(87, 0, 1)]
+  [InlineData(0, 5, 2)]
   [InlineData(0, 87, 2)]
   [InlineData(0, 0, 2)]
   public void FailedValidationApplyOrReadbackNeverRetries(int validation, int apply, int calls)
@@ -211,24 +248,50 @@ public sealed class WakeRecoveryTests
     Wake();
     _display.Validation = validation;
     _display.Apply = apply;
-    _wake.Tick(2100);
-    _wake.Tick(3100);
+    _wake.Tick(4600);
     _wake.Tick(5600);
     _wake.Tick(6600);
+    _wake.Tick(10100);
+    _wake.Tick(11100);
     Assert.Equal(calls, _display.Calls.Count);
     Assert.Equal(0, _wake.NextDelayMs);
     Assert.NotEqual("已恢复双屏扩展", _wake.Status);
   }
 
   [Fact]
-  public void AccessDeniedEndsObservation()
+  public void AccessDeniedDuringLockScreenWaitsAndRecoversAfterUnlock()
   {
     Wake();
-    _wake.Tick(2100);
-    _display.Denied = true;
-    _wake.Tick(3100);
+    _display.ErrorCode = 5;
+    _wake.Tick(4600);
+    Assert.Equal("等待桌面解锁", _wake.Status);
+    Assert.Equal(WakeRecovery.LockRetryDelayMs, _wake.NextDelayMs);
+
+    _display.ErrorCode = 0;
+    _display.Validation = 5;
+    _wake.Tick(6600);
+    _wake.Tick(7600);
+    _wake.Tick(8600);
+    Assert.Equal(["validate"], _display.Calls);
+    Assert.Equal("等待桌面解锁", _wake.Status);
+    Assert.Equal(WakeRecovery.LockRetryDelayMs, _wake.NextDelayMs);
+
+    _display.Validation = 0;
+    _wake.Tick(10600);
+    _wake.Tick(11600);
+    _wake.Tick(12600);
+    Assert.Equal(["validate", "validate", "apply"], _display.Calls);
+  }
+
+  [Fact]
+  public void NonLockQueryErrorEndsObservationImmediately()
+  {
+    Wake();
+    _wake.Tick(4600);
+    _display.ErrorCode = 31;
+    _wake.Tick(5600);
     Assert.Equal(0, _wake.NextDelayMs);
-    Assert.Contains("(5)", _log.Last());
+    Assert.Contains("(31)", _log.Last());
     Assert.Empty(_display.Calls);
   }
 
@@ -245,13 +308,12 @@ public sealed class WakeRecoveryTests
     public DisplayPath[] Active = [Redmi, Sculptor];
     public DisplayPath[] All = [Only, Missing, Missing with { Source = Only.Source },
       Only with { Source = Redmi.Source, Active = false }];
-    public int ActiveQueries, AllQueries, Validation, Apply;
-    public bool Denied;
+    public int ActiveQueries, AllQueries, Validation, Apply, ErrorCode;
     public List<string> Calls = [];
 
     public DisplayPath[] Query(bool all = false)
     {
-      if (Denied) throw new Win32Exception(5);
+      if (ErrorCode != 0) throw new Win32Exception(ErrorCode);
       if (all) AllQueries++;
       else ActiveQueries++;
       return all ? All : Active;
